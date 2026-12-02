@@ -78,6 +78,9 @@ def parse_results(html: str) -> list[dict]:
 
     i_num, i_date, i_name, i_mail, i_when = (
         0, col("Soumis"), col("Name"), col("E-mail"), col("When"))
+    # Question "You are:" (étudiant / prof-staff / pas de Télécom), absente des anciennes réponses
+    i_student = next((i for i, h in enumerate(headers)
+                      if re.search(r"you are|t[ée]l[ée]com", h, re.I)), None)
     rows = []
     for tr in table.find("tbody").find_all("tr"):
         cells = [td.get_text("\n", strip=True) for td in tr.find_all("td")]
@@ -90,18 +93,23 @@ def parse_results(html: str) -> list[dict]:
             "name": " ".join(cells[i_name].split()),
             "email": cells[i_mail].strip().lower(),
             "when": cells[i_when],
+            "student": cells[i_student].strip().lower() if i_student is not None else "",
         })
     return rows
 
 
 def filter_rows(rows: list[dict]) -> list[dict]:
-    """Retire @telecom-paris.fr et garde la réponse la plus récente par e-mail."""
+    """Garde la réponse la plus récente par e-mail, puis ne retient que les personnes
+    hors Télécom : réponse "Someone not from Télécom" ou question laissée vide,
+    et adresse qui ne finit pas par @telecom-paris.fr."""
     kept = {}
     for r in sorted(rows, key=lambda r: r["num"], reverse=True):
-        if not r["email"] or r["email"].endswith(EXCLUDED_DOMAIN):
+        if not r["email"] or r["email"] in kept:
             continue
-        kept.setdefault(r["email"], r)
-    return list(kept.values())
+        kept[r["email"]] = r  # on mémorise même les exclus pour ignorer leurs anciennes réponses
+    return [r for r in kept.values()
+            if not r["email"].endswith(EXCLUDED_DOMAIN)
+            and (r["student"] == "" or "not from" in r["student"])]
 
 
 def sheet_csv(title: str, people: list[dict], now: str) -> str:
