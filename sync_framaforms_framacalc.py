@@ -22,6 +22,7 @@ import io
 import os
 import re
 import sys
+import unicodedata
 from datetime import datetime
 from urllib.parse import urljoin, urlparse
 from zoneinfo import ZoneInfo
@@ -114,11 +115,28 @@ def sheet_csv(title: str, people: list[dict], now: str) -> str:
     return buf.getvalue()
 
 
+def to_latin1(text: str) -> bytes:
+    """Framacalc (EtherCalc) lit le CSV reçu en Latin-1 : on l'envoie donc en Latin-1.
+    Les rares caractères hors Latin-1 (ex. ł, ő) sont remplacés par leur lettre sans accent."""
+    out = []
+    for ch in text:
+        try:
+            out.append(ch.encode("latin-1"))
+        except UnicodeEncodeError:
+            special = {"Ł": "L", "ł": "l", "Đ": "D", "đ": "d", "ı": "i",
+                       "œ": "oe", "Œ": "OE", "’": "'", "‘": "'", "“": '"', "”": '"',
+                       "–": "-", "—": "-"}
+            base = (special.get(ch)
+                    or unicodedata.normalize("NFKD", ch)).encode("latin-1", "ignore")
+            out.append(base or b"?")
+    return b"".join(out)
+
+
 def push(calc_url: str, content: str) -> None:
     u = urlparse(calc_url)
     room = u.path.strip("/").split("/")[-1]
-    r = requests.put(f"{u.scheme}://{u.netloc}/_/{room}", data=content.encode("utf-8"),
-                     headers={"Content-Type": "text/csv; charset=utf-8"}, timeout=30)
+    r = requests.put(f"{u.scheme}://{u.netloc}/_/{room}", data=to_latin1(content),
+                     headers={"Content-Type": "text/csv"}, timeout=30)
     r.raise_for_status()
 
 
