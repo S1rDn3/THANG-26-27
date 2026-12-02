@@ -1,0 +1,24 @@
+name: Sync Framaforms -> Framacalc
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # toutes les 5 minutes (minimum permis par GitHub)
+  workflow_dispatch:         # bouton "Run workflow" pour lancer à la main
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests beautifulsoup4
+      - run: python sync_framaforms_framacalc.py
+        env:
+          FRAMAFORMS_USER: ${{ secrets.FRAMAFORMS_USER }}
+          FRAMAFORMS_PASS: ${{ secrets.FRAMAFORMS_PASS }}
+          FRAMAFORMS_COOKIE: ${{ secrets.FRAMAFORMS_COOKIE }}
+          FRAMACALC_URL_16: ${{ secrets.FRAMACALC_URL_16 }}
+          FRAMACALC_URL_17: ${{ secrets.FRAMACALC_URL_17 }}
