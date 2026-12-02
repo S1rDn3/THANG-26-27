@@ -135,9 +135,32 @@ def to_latin1(text: str) -> bytes:
 def push(calc_url: str, content: str) -> None:
     u = urlparse(calc_url)
     room = u.path.strip("/").split("/")[-1]
-    r = requests.put(f"{u.scheme}://{u.netloc}/_/{room}", data=to_latin1(content),
+    api = f"{u.scheme}://{u.netloc}/_/{room}"
+    r = requests.put(api, data=to_latin1(content),
                      headers={"Content-Type": "text/csv"}, timeout=30)
     r.raise_for_status()
+
+    # L'envoi du CSV remet la mise en forme à zéro : on la réapplique juste après.
+    try:
+        r = requests.post(api, json={"command": format_commands(content)}, timeout=30)
+        r.raise_for_status()
+    except requests.RequestException as e:
+        print(f"Avertissement : mise en forme non appliquée ({e})")
+
+
+def format_commands(content: str) -> list[str]:
+    """Largeur de chaque colonne calée sur son texte le plus long (+ titres en gras)."""
+    rows = list(csv.reader(io.StringIO(content)))
+    ncols = max(len(r) for r in rows)
+    commands = []
+    for i in range(ncols):
+        longest = max((len(r[i]) for r in rows if i < len(r)), default=0)
+        width = max(100, longest * 8 + 30)  # ~8 px par caractère + marge
+        commands.append(f"set {chr(ord('A') + i)} width {width}")
+    last_col = chr(ord("A") + ncols - 1)
+    commands.append(f"set A1:{last_col}1 font normal bold * *")
+    commands.append(f"set A3:{last_col}3 font normal bold * *")
+    return commands
 
 
 def main() -> None:
