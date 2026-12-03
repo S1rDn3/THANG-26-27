@@ -1,9 +1,14 @@
 name: Sync Framaforms -> Framacalc
 
 on:
+  workflow_dispatch:         # déclenché de l'extérieur par cron-job.org (et bouton "Run workflow")
   schedule:
-    - cron: "*/5 * * * *"   # toutes les 5 minutes (minimum permis par GitHub)
-  workflow_dispatch:         # bouton "Run workflow" pour lancer à la main
+    - cron: "*/5 * * * *"   # filet de sécurité si GitHub finit par le lancer lui-même
+
+# Évite que deux synchronisations tournent en même temps
+concurrency:
+  group: sync
+  cancel-in-progress: false
 
 jobs:
   sync:
